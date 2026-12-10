@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>StudyChat - Messaging</title>
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    .app-layout { display: flex; height: calc(100vh - 60px); }
+    .sidebar { width: 320px; background: white; border-right: 1px solid #ddd; display: flex; flex-direction: column; }
+    .main-content { flex: 1; background: #eae5dc; display: flex; flex-direction: column; position: relative; }
+    .header { background: white; padding: 16px 24px; border-bottom: 1px solid #ddd; display: flex; justify-content: space-between; align-items: center; }
+    .user-profile { display: flex; align-items: center; gap: 12px; }
+    .user-avatar { width: 40px; height: 40px; background: var(--primary); color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 18px; }
+    .user-info h3 { font-size: 16px; color: #333; }
+    .user-info p { font-size: 13px; color: #666; }
+    .nav-actions { display: flex; gap: 12px; }
+    .conv-list { flex: 1; overflow-y: auto; padding: 8px 0; }
+    .conv-item { padding: 12px 16px; cursor: pointer; border-bottom: 1px solid #f0f0f0; display: flex; justify-content: space-between; align-items: center; transition: background 0.2s; }
+    .conv-item:hover { background: #f5f5f5; }
+    .conv-item.active { background: #e8f5e9; border-left: 4px solid var(--primary); }
+    .conv-info { flex: 1; }
+    .conv-name { font-weight: 600; color: #333; font-size: 15px; }
+    .conv-preview { font-size: 13px; color: #666; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .conv-time { font-size: 12px; color: #999; }
+    .chat-area { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+    .chat-header { background: white; padding: 12px 24px; border-bottom: 1px solid #ddd; display: flex; justify-content: space-between; align-items: center; }
+    .chat-messages { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+    .message { max-width: 70%; padding: 10px 14px; border-radius: 12px; font-size: 14px; position: relative; }
+    .message.sent { background: var(--primary); color: white; align-self: flex-end; border-bottom-right-radius: 2px; }
+    .message.received { background: white; color: #333; border: 1px solid #ddd; align-self: flex-start; border-bottom-left-radius: 2px; }
+    .message-time { font-size: 11px; opacity: 0.7; margin-top: 4px; display: block; }
+    .chat-input-area { background: white; padding: 12px 24px; border-top: 1px solid #ddd; }
+    .chat-input-wrapper { display: flex; gap: 10px; align-items: center; }
+    .chat-input-wrapper input { flex: 1; padding: 12px 16px; border: 1px solid #ddd; border-radius: 24px; font-size: 14px; outline: none; }
+    .chat-input-wrapper input:focus { border-color: var(--primary); }
+    .study-section { background: white; padding: 16px 24px; border-bottom: 1px solid #ddd; }
+    .study-form { display: flex; gap: 10px; margin-bottom: 16px; }
+    .study-form input { flex: 1; padding: 10px; border: 1px solid #ddd; border-radius: 6px; }
+    .leaderboard { background: white; padding: 16px 24px; border-bottom: 1px solid #ddd; }
+    .leaderboard h3 { margin-bottom: 12px; color: #333; font-size: 16px; }
+    .leaderboard-item { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #f0f0f0; font-size: 14px; }
+    .leaderboard-rank { font-weight: 700; color: var(--primary); }
+    .activities-list { padding: 16px 24px; background: white; flex: 1; overflow-y: auto; }
+    .activity-item { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #f0f0f0; font-size: 14px; }
+    .empty-state { text-align: center; padding: 60px 20px; color: #666; }
+    .empty-state h3 { color: #333; margin-bottom: 8px; }
+    .mobile-toggle { display: none; }
+    @media (max-width: 768px) {
+      .sidebar { position: absolute; z-index: 100; transform: translateX(-100%); transition: transform 0.3s; }
+      .sidebar.open { transform: translateX(0); }
+      .mobile-toggle { display: block; background: var(--primary); color: white; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer; }
+      .message { max-width: 85%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="user-profile">
+      <div class="user-avatar" id="userAvatar">U</div>
+      <div class="user-info">
+        <h3 id="userDisplayName">Loading...</h3>
+        <p id="userPoints">0 points</p>
+      </div>
+    </div>
+    <div class="nav-actions">
+      <button class="btn btn-outline mobile-toggle" onclick="toggleSidebar()">☰</button>
+      <a href="index.html" class="btn btn-outline">Home</a>
+      <button class="btn btn-danger" onclick="logout()">Logout</button>
+    </div>
+  </div>
+  <div class="app-layout">
+    <div class="sidebar" id="sidebar">
+      <div style="padding: 16px; border-bottom: 1px solid #eee;">
+        <h3 style="margin-bottom: 12px; font-size: 16px;">💬 Conversations</h3>
+        <div id="convList" class="conv-list"></div>
+      </div>
+      <div class="study-section">
+        <h3 style="margin-bottom: 12px; font-size: 16px;">📚 Log Study Activity</h3>
+        <div class="study-form">
+          <input type="text" id="studySubject" placeholder="Subject (e.g. Math)" />
+          <input type="number" id="studyMinutes" placeholder="Minutes" min="1" />
+          <button class="btn btn-primary" onclick="logActivity()" style="padding: 10px 16px;">Log</button>
+        </div>
+        <div style="margin-top: 12px;">
+          <h4 style="margin-bottom: 8px; font-size: 14px;">Your Recent Activities</h4>
+          <div id="activitiesList" class="activities-list"></div>
+        </div>
+      </div>
+      <div class="leaderboard">
+        <h3>🏆 Leaderboard</h3>
+        <div id="leaderboardList"></div>
+      </div>
+    </div>
+    <div class="main-content">
+      <div class="chat-header">
+        <div>
+          <h3 id="chatPartnerName">Select a conversation</h3>
+          <span id="partnerStatus" style="font-size: 12px; color: #666;"></span>
+        </div>
+        <div id="partnerPointsBadge" class="badge badge-primary hidden">0 pts</div>
+      </div>
+      <div id="emptyState" class="empty-state">
+        <h3>No conversation selected</h3>
+        <p>Pick a friend from the sidebar to start chatting</p>
+      </div>
+      <div id="chatArea" class="chat-area hidden">
+        <div id="messagesContainer" class="chat-messages"></div>
+        <div class="chat-input-area">
+          <div class="chat-input-wrapper">
+            <input type="text" id="messageInput" placeholder="Type a message..." />
+            <button class="btn btn-primary" onclick="sendMessage()">Send</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+  <script src="app.js"></script>
+  <script>
+    let currentPartnerId = null;
+    let socket = null;
+    let token = localStorage.getItem('token');
+    let currentUser = JSON.parse(localStorage.getItem('user') || '{}');
+    const convList = document.getElementById('convList');
+    const leaderboardList = document.getElementById('leaderboardList');
+    const activitiesList = document.getElementById('activitiesList');
+    const chatPartnerName = document.getElementById('chatPartnerName');
+    const partnerStatus = document.getElementById('partnerStatus');
+    const partnerPointsBadge = document.getElementById('partnerPointsBadge');
+    const emptyState = document.getElementById('emptyState');
+    const chatArea = document.getElementById('chatArea');
+    const messagesContainer = document.getElementById('messagesContainer');
+    const messageInput = document.getElementById('messageInput');
+    const userAvatar = document.getElementById('userAvatar');
+    const userDisplayName = document.getElementById('userDisplayName');
+    const userPoints = document.getElementById('userPoints');
+    function init() {
+      if (!token) { window.location.href = 'login.html'; return; }
+      userDisplayName.textContent = currentUser.username || 'User';
+      userPoints.textContent = (currentUser.total_points || 0) + ' points';
+      userAvatar.textContent = (currentUser.username || 'U').charAt(0).toUpperCase();
+      loadConversations(); loadLeaderboard(); loadActivities(); initSocket();
+      messageInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') sendMessage(); });
+    }
+    async function loadConversations() {
+      try {
+        const res = await fetch('http://localhost:3001/api/conversations', { credentials: 'include', headers: { 'Authorization': 'Bearer ' + token } });
+        renderConversations(await res.json());
+      } catch (err) { console.error(err); }
+    }
+    async function loadLeaderboard() {
+      try {
+        const res = await fetch('http://localhost:3001/api/leaderboard', { credentials: 'include', headers: { 'Authorization': 'Bearer ' + token } });
+        renderLeaderboard(await res.json());
+      } catch (err) { console.error(err); }
+    }
+    async function loadActivities() {
+      try {
+        const res = await fetch('http://localhost:3001/api/activities', { credentials: 'include', headers: { 'Authorization': 'Bearer ' + token } });
+        renderActivities(await res.json());
+      } catch (err) { console.error(err); }
+    }
+    async function loadMessages(userId) {
+      try {
+        const res = await fetch('http://localhost:3001/api/messages/' + userId, { credentials: 'include', headers: { 'Authorization': 'Bearer ' + token } });
+        renderMessages(await res.json());
+      } catch (err) { console.error(err); }
+    }
+    async function logActivity() {
+      const subject = document.getElementById('studySubject').value;
+      const minutes = document.getElementById('studyMinutes').value;
+      if (!subject || !minutes) return;
+      try {
+        const res = await fetch('http://localhost:3001/api/activities', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token }, body: JSON.stringify({ subject, minutes: parseInt(minutes) }) });
+        const data = await res.json();
+        if (res.ok) {
+          document.getElementById('studySubject').value = '';
+          document.getElementById('studyMinutes').value = '';
+          currentUser.total_points = data.totalPoints;
+          userPoints.textContent = data.totalPoints + ' points';
+          loadLeaderboard(); loadActivities(); loadConversations();
+        }
+      } catch (err) { console.error(err); }
+    }
+    async function sendMessage() {
+      const content = messageInput.value.trim();
+      if (!content || !currentPartnerId) return;
+      try { socket.emit('send_message', { receiverId: currentPartnerId, content }); messageInput.value = ''; }
+      catch (err) { console.error(err); }
+    }
+    async function logout() {
+      try { await fetch('http://localhost:3001/api/auth/logout', { method: 'POST', credentials: 'include' }); } catch (e) {}
+      localStorage.removeItem('token'); localStorage.removeItem('user');
+      window.location.href = 'login.html';
+    }
+    function renderConversations(conversations) {
+      convList.innerHTML = '';
+      if (conversations.length === 0) { convList.innerHTML = '<div style="padding: 16px; color: #666; font-size: 14px;">No conversations yet</div>'; return; }
+      conversations.forEach(conv => {
+        const el = document.createElement('div');
+        el.className = 'conv-item ' + (currentPartnerId === conv.id ? 'active' : '');
+        el.onclick = () => openConversation(conv.id, conv.username, conv.total_points);
+        el.innerHTML = '<div class="conv-info"><div class="conv-name">' + escapeHtml(conv.username) + '</div><div class="conv-preview">' + (conv.last_message ? escapeHtml(conv.last_message) : 'No messages yet') + '</div></div><div><div class="conv-time">' + (conv.last_message_time ? new Date(conv.last_message_time).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : '') + '</div><div class="badge badge-primary">' + (conv.total_points || 0) + '</div></div>';
+        convList.appendChild(el);
+      });
+    }
+    function openConversation(userId, username, points) {
+      currentPartnerId = userId;
+      chatPartnerName.textContent = username;
+      partnerStatus.textContent = '';
+      partnerPointsBadge.textContent = (points || 0) + ' pts';
+      partnerPointsBadge.classList.remove('hidden');
+      emptyState.classList.add('hidden');
+      chatArea.classList.remove('hidden');
+      loadMessages(userId); loadConversations();
+    }
+    function renderMessages(messages) {
+      messagesContainer.innerHTML = '';
+      messages.forEach(msg => {
+        const isSent = msg.sender_id === currentUser.id;
+        const el = document.createElement('div');
+        el.className = 'message ' + (isSent ? 'sent' : 'received');
+        el.innerHTML = escapeHtml(msg.content) + '<span class="message-time">' + new Date(msg.created_at).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) + '</span>';
+        messagesContainer.appendChild(el);
+      });
+      messagesContainer.scrollTop = messagesContainer.scrollHeight;
+    }
+    function renderLeaderboard(leaderboard) {
+      leaderboardList.innerHTML = '';
+      leaderboard.forEach((user, index) => {
+        const el = document.createElement('div');
+        el.className = 'leaderboard-item';
+        el.innerHTML = '<span><span class="leaderboard-rank">' + (index + 1) + '.</span> ' + escapeHtml(user.username) + '</span><span class="badge badge-success">' + user.total_points + ' pts</span>';
+        leaderboardList.appendChild(el);
+      });
+    }
+    function renderActivities(activities) {
+      activitiesList.innerHTML = '';
+      if (activities.length === 0) { activitiesList.innerHTML = '<div style="font-size: 13px; color: #999; padding: 8px 0;">No activities yet</div>'; return; }
+      activities.forEach(act => {
+        const el = document.createElement('div');
+        el.className = 'activity-item';
+        el.innerHTML = '<span>' + escapeHtml(act.subject) + ' - ' + act.minutes + ' min</span><span class="badge badge-success">+' + act.points + '</span>';
+        activitiesList.appendChild(el);
+      });
+    }
+    function initSocket() {
+      socket = io('http://localhost:3001', { auth: { token }, transports: ['websocket', 'polling'] });
+      socket.on('receive_message', (msg) => { if (msg.sender_id === currentPartnerId || msg.sender_id === currentUser.id) { loadMessages(currentPartnerId); } loadConversations(); });
+      socket.on('activity_logged', () => { loadLeaderboard(); loadConversations(); });
+      socket.on('typing', (data) => { if (data.userId === currentPartnerId) partnerStatus.textContent = data.username + ' is typing...'; });
+      socket.on('stop_typing', (data) => { if (data.userId === currentPartnerId) partnerStatus.textContent = ''; });
+      socket.on('user_online', () => loadConversations());
+      socket.on('user_offline', () => loadConversations());
+    }
+    function toggleSidebar() { document.getElementById('sidebar').classList.toggle('open'); }
+    function escapeHtml(text) { if (!text) return ''; const div = document.createElement('div'); div.textContent = text; return div.innerHTML; }
+    init();
+  </script>
+</body>
+</html>
