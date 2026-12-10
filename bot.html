@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>StudyBot - AI Study Notes</title>
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    .app-layout { display: flex; height: calc(100vh - 60px); }
+    .sidebar { width: 320px; background: white; border-right: 1px solid #ddd; display: flex; flex-direction: column; }
+    .main-content { flex: 1; background: #f5f7fa; display: flex; flex-direction: column; overflow-y: auto; }
+    .header { background: white; padding: 16px 24px; border-bottom: 1px solid #ddd; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 100; }
+    .user-profile { display: flex; align-items: center; gap: 12px; }
+    .user-avatar { width: 40px; height: 40px; background: var(--primary); color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 18px; }
+    .user-info h3 { font-size: 16px; color: #333; }
+    .user-info p { font-size: 13px; color: #666; }
+    .nav-actions { display: flex; gap: 12px; }
+    .conv-list { flex: 1; overflow-y: auto; padding: 8px 0; }
+    .conv-item { padding: 12px 16px; cursor: pointer; border-bottom: 1px solid #f0f0f0; display: flex; justify-content: space-between; align-items: center; transition: background 0.2s; }
+    .conv-item:hover { background: #f5f5f5; }
+    .conv-item.active { background: #e8f5e9; border-left: 4px solid var(--primary); }
+    .conv-info { flex: 1; }
+    .conv-name { font-weight: 600; color: #333; font-size: 15px; }
+    .conv-preview { font-size: 13px; color: #666; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .conv-time { font-size: 12px; color: #999; }
+    .bot-container { padding: 24px; max-width: 800px; margin: 0 auto; flex: 1; overflow-y: auto; }
+    .bot-header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 32px 24px; border-radius: 0 0 24px 24px; margin-bottom: 24px; }
+    .bot-header h1 { font-size: 2rem; margin-bottom: 8px; }
+    .bot-header p { opacity: 0.9; font-size: 1.1rem; }
+    .generate-card { background: white; border-radius: 16px; padding: 24px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); margin-bottom: 24px; }
+    .generate-card h2 { margin-bottom: 20px; color: #333; font-size: 1.3rem; }
+    .form-group { margin-bottom: 16px; }
+    .form-group label { display: block; margin-bottom: 8px; font-weight: 600; color: #333; font-size: 14px; }
+    .form-group input, .form-group select { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px; box-sizing: border-box; }
+    .form-group input:focus, .form-group select:focus { outline: none; border-color: var(--primary); }
+    .btn-generate { width: 100%; padding: 14px; background: var(--primary); color: white; border: none; border-radius: 8px; font-size: 16px; font-weight: 600; cursor: pointer; margin-top: 8px; }
+    .btn-generate:hover { background: var(--primary-dark); }
+    .btn-generate:disabled { background: #ccc; cursor: not-allowed; }
+    .notes-result { background: white; border-radius: 16px; padding: 24px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); display: none; }
+    .notes-result h2 { margin-bottom: 16px; color: #333; font-size: 1.3rem; }
+    .notes-meta { display: flex; gap: 16px; margin-bottom: 20px; font-size: 13px; color: #666; }
+    .notes-meta span { background: #f0f4f8; padding: 6px 12px; border-radius: 20px; }
+    .notes-content { line-height: 1.7; color: #333; white-space: pre-wrap; font-family: inherit; }
+    .notes-content h1, .notes-content h2, .notes-content h3 { color: #667eea; margin-top: 20px; margin-bottom: 10px; }
+    .notes-content h1 { font-size: 1.5rem; }
+    .notes-content h2 { font-size: 1.3rem; }
+    .notes-content h3 { font-size: 1.15rem; }
+    .notes-content p { margin-bottom: 12px; }
+    .notes-content ul, .notes-content ol { margin-bottom: 12px; padding-left: 24px; }
+    .notes-actions { display: flex; gap: 12px; margin-top: 20px; }
+    .btn-secondary { padding: 10px 20px; background: #f0f4f8; color: #333; border: 1px solid #ddd; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; }
+    .btn-secondary:hover { background: #e2e8f0; }
+    .saved-notes-section { margin-top: 32px; }
+    .saved-notes-section h2 { margin-bottom: 16px; color: #333; font-size: 1.3rem; }
+    .notes-list { display: flex; flex-direction: column; gap: 12px; }
+    .note-item { background: white; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; cursor: pointer; transition: all 0.2s; }
+    .note-item:hover { border-color: var(--primary); box-shadow: 0 4px 12px rgba(102, 126, 234, 0.15); }
+    .note-item h4 { margin: 0 0 8px 0; color: #333; font-size: 1.1rem; }
+    .note-item p { margin: 0 0 10px 0; color: #666; font-size: 13px; }
+    .note-item .note-meta { display: flex; gap: 12px; font-size: 12px; color: #999; }
+    .empty-saved { text-align: center; padding: 40px; color: #666; }
+    .loading { display: inline-block; width: 16px; height: 16px; border: 2px solid #f3f3f3; border-top: 2px solid var(--primary); border-radius: 50%; animation: spin 1s linear infinite; margin-right: 8px; vertical-align: middle; }
+    @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="user-profile">
+      <div class="user-avatar" id="userAvatar">U</div>
+      <div class="user-info">
+        <h3 id="userDisplayName">Loading...</h3>
+        <p id="userPoints">0 points</p>
+      </div>
+    </div>
+    <div class="nav-actions">
+      <a href="chat.html" class="btn btn-outline">Messages</a>
+      <a href="index.html" class="btn btn-outline">Home</a>
+      <button class="btn btn-danger" onclick="logout()">Logout</button>
+    </div>
+  </div>
+  <div class="bot-container">
+    <div class="bot-header">
+      <h1>🤖 StudyBot</h1>
+      <p>Enter a university unit to generate comprehensive study notes</p>
+    </div>
+
+    <div class="generate-card">
+      <h2>Generate Notes</h2>
+      <form id="generateForm">
+        <div class="form-group">
+          <label>Unit Name</label>
+          <input type="text" id="unitName" placeholder="e.g. Introduction to Psychology" required />
+        </div>
+        <div class="form-group">
+          <label>Unit Code (optional)</label>
+          <input type="text" id="unitCode" placeholder="e.g. PSYC101" />
+        </div>
+        <div class="form-group">
+          <label>Difficulty Level</label>
+          <select id="difficultyLevel">
+            <option value="beginner">Beginner</option>
+            <option value="intermediate" selected>Intermediate</option>
+            <option value="advanced">Advanced</option>
+          </select>
+        </div>
+        <button type="submit" id="generateBtn" class="btn-generate">Generate Study Notes</button>
+      </form>
+    </div>
+
+    <div class="notes-result" id="notesResult">
+      <div class="notes-meta">
+        <span id="resultUnitName"></span>
+        <span id="resultUnitCode"></span>
+        <span id="resultDifficulty"></span>
+      </div>
+      <div class="notes-content" id="notesContent"></div>
+      <div class="notes-actions">
+        <button class="btn-secondary" onclick="saveNotes()">Save Notes</button>
+        <button class="btn-secondary" onclick="generateAgain()">Generate Another</button>
+      </div>
+    </div>
+
+    <div class="saved-notes-section">
+      <h2>Your Saved Notes</h2>
+      <div id="savedNotesList" class="notes-list">
+        <div class="empty-saved">No saved notes yet. Generate some notes above!</div>
+      </div>
+    </div>
+  </div>
+  <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+  <script src="app.js"></script>
+  <script>
+    let currentGeneratedNote = null;
+    let token = localStorage.getItem('token');
+    let currentUser = JSON.parse(localStorage.getItem('user') || '{}');
+    const userAvatar = document.getElementById('userAvatar');
+    const userDisplayName = document.getElementById('userDisplayName');
+    const userPoints = document.getElementById('userPoints');
+    const convList = document.getElementById('convList');
+    const leaderboardList = document.getElementById('leaderboardList');
+    const activitiesList = document.getElementById('activitiesList');
+    const generateForm = document.getElementById('generateForm');
+    const generateBtn = document.getElementById('generateBtn');
+    const notesResult = document.getElementById('notesResult');
+    const resultUnitName = document.getElementById('resultUnitName');
+    const resultUnitCode = document.getElementById('resultUnitCode');
+    const resultDifficulty = document.getElementById('resultDifficulty');
+    const notesContent = document.getElementById('notesContent');
+    const savedNotesList = document.getElementById('savedNotesList');
+    function init() {
+      if (!token) { window.location.href = 'login.html'; return; }
+      userDisplayName.textContent = currentUser.username || 'User';
+      userPoints.textContent = (currentUser.total_points || 0) + ' points';
+      userAvatar.textContent = (currentUser.username || 'U').charAt(0).toUpperCase();
+      loadConversations(); loadLeaderboard(); loadActivities(); loadSavedNotes();
+    }
+    async function loadConversations() {
+      try {
+        const res = await fetch('http://localhost:3001/api/conversations', { credentials: 'include', headers: { 'Authorization': 'Bearer ' + token } });
+        renderConversations(await res.json());
+      } catch (err) { console.error(err); }
+    }
+    async function loadLeaderboard() {
+      try {
+        const res = await fetch('http://localhost:3001/api/leaderboard', { credentials: 'include', headers: { 'Authorization': 'Bearer ' + token } });
+        renderLeaderboard(await res.json());
+      } catch (err) { console.error(err); }
+    }
+    async function loadActivities() {
+      try {
+        const res = await fetch('http://localhost:3001/api/activities', { credentials: 'include', headers: { 'Authorization': 'Bearer ' + token } });
+        renderActivities(await res.json());
+      } catch (err) { console.error(err); }
+    }
+    async function loadSavedNotes() {
+      try {
+        const res = await fetch('http://localhost:3001/api/bot/notes', { credentials: 'include', headers: { 'Authorization': 'Bearer ' + token } });
+        const data = await res.json();
+        renderSavedNotes(data.notes || []);
+      } catch (err) { console.error(err); }
+    }
+    generateForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const unitName = document.getElementById('unitName').value.trim();
+      const unitCode = document.getElementById('unitCode').value.trim();
+      const difficulty = document.getElementById('difficultyLevel').value;
+      if (!unitName) return;
+      generateBtn.disabled = true;
+      generateBtn.innerHTML = '<span class="loading"></span>Generating...';
+      try {
+        const res = await fetch('http://localhost:3001/api/bot/generate-notes', {
+          method: 'POST', credentials: 'include',
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+          body: JSON.stringify({ unit_name: unitName, unit_code: unitCode, difficulty_level: difficulty })
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+          currentGeneratedNote = { id: data.note_id, unit_name: data.unit_name, unit_code: data.unit_code, notes_content: data.notes_content, topics_covered: data.topics_covered, difficulty_level: data.difficulty_level };
+          resultUnitName.textContent = data.unit_name;
+          resultUnitCode.textContent = data.unit_code || 'N/A';
+          resultDifficulty.textContent = data.difficulty_level;
+          notesContent.textContent = data.notes_content;
+          notesResult.style.display = 'block';
+          userPoints.textContent = (parseInt(userPoints.textContent) + 10) + ' points';
+          loadSavedNotes();
+        } else {
+          alert(data.error || 'Failed to generate notes');
+        }
+      } catch (err) {
+        console.error(err);
+        alert('Cannot connect to server. Is it running?');
+      } finally {
+        generateBtn.disabled = false;
+        generateBtn.innerHTML = 'Generate Study Notes';
+      }
+    });
+    function saveNotes() {
+      if (!currentGeneratedNote) return;
+      alert('Notes saved to your collection!');
+      notesResult.style.display = 'none';
+      generateForm.reset();
+      loadSavedNotes();
+    }
+    function generateAgain() {
+      notesResult.style.display = 'none';
+      currentGeneratedNote = null;
+    }
+    function renderSavedNotes(notes) {
+      savedNotesList.innerHTML = '';
+      if (notes.length === 0) { savedNotesList.innerHTML = '<div class="empty-saved">No saved notes yet. Generate some notes above!</div>'; return; }
+      notes.forEach(note => {
+        const el = document.createElement('div');
+        el.className = 'note-item';
+        el.onclick = () => viewSavedNote(note);
+        el.innerHTML = '<h4>' + escapeHtml(note.unit_name) + (note.unit_code ? ' (' + escapeHtml(note.unit_code) + ')' : '') + '</h4><p>' + escapeHtml(note.topics_covered || '') + '</p><div class="note-meta"><span>' + note.difficulty_level + '</span><span>' + new Date(note.generated_at).toLocaleDateString() + '</span></div>';
+        savedNotesList.appendChild(el);
+      });
+    }
+    function viewSavedNote(note) {
+      currentGeneratedNote = note;
+      resultUnitName.textContent = note.unit_name;
+      resultUnitCode.textContent = note.unit_code || 'N/A';
+      resultDifficulty.textContent = note.difficulty_level;
+      notesContent.textContent = note.notes_content;
+      notesResult.style.display = 'block';
+    }
+    async function logout() {
+      try { await fetch('http://localhost:3001/api/auth/logout', { method: 'POST', credentials: 'include' }); } catch (e) {}
+      localStorage.removeItem('token'); localStorage.removeItem('user');
+      window.location.href = 'login.html';
+    }
+    function renderConversations(conversations) {
+      convList.innerHTML = '';
+      if (conversations.length === 0) { convList.innerHTML = '<div style="padding: 16px; color: #666; font-size: 14px;">No conversations yet</div>'; return; }
+      conversations.forEach(conv => {
+        const el = document.createElement('div');
+        el.className = 'conv-item';
+        el.innerHTML = '<div class="conv-info"><div class="conv-name">' + escapeHtml(conv.username) + '</div><div class="conv-preview">' + (conv.last_message ? escapeHtml(conv.last_message) : 'No messages yet') + '</div></div><div><div class="badge badge-primary">' + (conv.total_points || 0) + '</div></div>';
+        convList.appendChild(el);
+      });
+    }
+    function renderLeaderboard(leaderboard) {
+      leaderboardList.innerHTML = '';
+      leaderboard.forEach((user, index) => {
+        const el = document.createElement('div');
+        el.className = 'leaderboard-item';
+        el.innerHTML = '<span><span class="leaderboard-rank">' + (index + 1) + '.</span> ' + escapeHtml(user.username) + '</span><span class="badge badge-success">' + user.total_points + ' pts</span>';
+        leaderboardList.appendChild(el);
+      });
+    }
+    function renderActivities(activities) {
+      activitiesList.innerHTML = '';
+      if (activities.length === 0) { activitiesList.innerHTML = '<div style="font-size: 13px; color: #999; padding: 8px 0;">No activities yet</div>'; return; }
+      activities.forEach(act => {
+        const el = document.createElement('div');
+        el.className = 'activity-item';
+        el.innerHTML = '<span>' + escapeHtml(act.subject) + ' - ' + act.minutes + ' min</span><span class="badge badge-success">+' + act.points + '</span>';
+        activitiesList.appendChild(el);
+      });
+    }
+    function escapeHtml(text) {
+      if (!text) return '';
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+    init();
+  </script>
+</body>
+</html>
